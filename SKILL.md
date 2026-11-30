@@ -1,63 +1,69 @@
 ---
 name: atr-route
 description: 面向「实验装置与技术路线图」任务的 Agent Skill：把材料里的实验装置连接关系与技术路线流程画成顺序正确、连接清楚、可编辑、可合规导出的图。当用户要求实验装置与技术路线图、需要可编辑源文件与合规导出件、并要求每个关键元素/每页可回溯来源时使用。输出含核心账本、可编辑主产物、导出检查与自检结果。
-version: 3.0.0
+version: 4.0.0
 license: MIT
 ---
 
 # 实验装置与技术路线图（ATR）
 
-> 把材料里的实验装置连接关系与技术路线流程画成顺序正确、连接清楚、可编辑、可合规导出的图。**铁律**：图中/页中每个科学实体、数值、单位、引用都必须来自材料，禁止补造；抽取 → 产出 → 核验三遍分离，不合并。
+> **执行铁律**：图中/页中每个科学实体、数值、单位、引用都必须来自 `/input/case.json` 与材料原文；禁止补造。你的工作是**抽取真实内容**，布局/渲染/导出交给随 Skill 提供的确定性构建器。
 
-## 1. 执行契约（Harbor Harness，最高优先级）
-平台把本 Skill 装到 `/skills/weekly-skill`，用官方 DeepSeek Harness 在 3 个固定案例上真实执行，预算 **64 请求 / 900 秒 / 每次 16384 tokens**。把预算花在真实内容与产物上，不写长篇自述。
+## 1. 执行流程（严格按顺序，预算 64 请求 / 900 秒）
 
-1. **读真实输入**：先读 `/input/case.json` 与 `task.md`，用工具真实打开材料文件；禁止按文件名或领域标签臆测内容、补造数据。
-2. **字段对齐**：若 case.json 含 `output_contract`，`result.json` 逐字保留其每个字段键名与结构，原样回填 `case_id`；第 4 节是最小补充集，取并集，同名以契约为准。缺字段直接判不完整。
-3. **先落盘**：先把诚实的部分结果（`status=partial`）写入 `/app/output/result.json` 与主产物，再增量补全，绝不在预算耗尽时无文件。
-4. **诚实状态**：`status` 取 `success|partial|blocked` 如实反映；材料缺失、无法判断、运行失败分开记录；不编造事实、benchmark 分数、软件状态或材料外实体/数值。
+1. **先落盘**：立即在 `/app/output/result.json` 写入 `{"case_id": "<原样回填>", "status": "partial"}`，确保预算耗尽也有文件。
+2. **读真实输入**：用工具打开 `/input/case.json` 与材料文件（PDF 要真解析，不按标签臆测）。若 case.json 有 `output_contract`，`result.json` 逐字保留其每个字段键名并回填 `case_id`。
+3. **抽取内容**（你唯一需要动脑的事）：从材料抽 实体、关系类型与方向、分组、图例项（每条带来源），每条带 `source_anchor`（材料文件+段落/页码/图表号）。**每条都要能在材料里指出来**。
+4. **一键构建**：把抽取结果写成 `/app/work/spec.json`（格式见 §2 / `examples/spec_example.json`），运行：
+   ```
+   python /skills/weekly-skill/scripts/build_artifact.py --spec /app/work/spec.json --out /app/output --name deliverable
+   ```
+   构建器自动生成 分层可编辑 SVG（文字可选/图层可拆）+ PDF + PNG 预览。**你不需要填写任何 x/y 坐标**——布局自动完成。检查 `/app/output/build_report.json` 的 `missing_source_anchor` 必须为 0；非 0 就补 source_anchor 重跑一次。
+5. **完成 result.json**：把 `status` 更新为 `success`（若材料缺失/无法完成则 `partial`/`blocked`），填入 artifacts 路径、evidence_map、export_checks、usage_gain_evidence、uncertainties、change_log。字段要求见 §3。
+6. **自检一次**：运行 `python /skills/weekly-skill/scripts/verify_result.py /app/output/result.json`，修明显问题即可，不必循环到 PASS。
 
-## 2. 核心方法（ATR）
-针对"实验装置与技术路线图"的常见失败形态，把要求拆成可执行、可核对的机制，逐项对应评分维度：
-1. **从材料抽装置组件、接口、连接关系与流向，建 component_source_map；材料外的组件/参数不得补造。**
-2. **区分管路/电路/信号/物料流，标注方向与条件；建 connection_ledger，流向颠倒为硬错误。**
-3. **把流程拆成有编号的步骤，标注输入/输出/条件/分支，建 route_step_ledger；顺序与并行关系按材料。**
-4. **装置图按空间连接布局，路线图按时间/逻辑布局；引导线不交叉，标签避让，字号层级清晰。**
-5. **分层 SVG，文字可选、组件可移；导出 PDF/PNG 并记录分辨率/字体/线宽/色彩。**
+## 2. spec.json 格式（零坐标，只填科学内容）
 
-## 3. 工作流
-1. **建账本**：按 §2 抽实体/关系/数值/页序，逐条带 `source_anchor`，无材料外内容。检查点：每条可回溯。
-2. **产主产物**：把可编辑源文件（分层、文字可选、备注分离）与 PDF/PNG 预览写入 `/app/output`。可用随作品提供的 `scripts/build_artifact.py` 一键渲染（规格填写粒度见 `references/recipe.md`）——**可选，手写亦可**；若用构建器，规格文字必须是本案例真实材料内容，`build_report.json` 的 `missing_source_anchor` 须为 0。
-3. **证据与增益**：填 `evidence_map`、`export_checks`；`usage_gain_evidence` 用 1–3 句写清 baseline（不用本方法怎么做）→ quality_delta（实际多做了什么）→ verification（指向产物文件/字段）。无真实差异标 `not_observed`，禁止编造量化收益。
-4. **核验**：以审阅者身份独立按 §5 自检一遍，与产出两遍不合并；运行一次 `python scripts/verify_result.py /app/output/result.json` 修明显问题即可（不必循环到 PASS）；每次修正记入 `change_log`。先落盘再完善。
+**先读 `references/recipe.md` 与 `examples/spec_example.json` 获取完整字段说明。** 下面的结构示意中，尖括号 `<...>` 表示要用材料真实内容替换的占位，真实提交时不得保留占位符：
 
-## 4. 输出契约（最小补充集）
-交付 `/app/output`：`result.json` + 可编辑主产物 + PDF/PNG 预览。若 case.json 带 `output_contract`，以其为准并取并集。
 ```json
 {
-  "case_id": "<原样回填 case.json 的 case_id>",
-  "status": "success|partial|blocked",
-  "method": "ATR",
-  "artifacts": {"editable_source": "<主产物路径>", "export": ["<预览件 .pdf/.png>"], "source_map": "<账本/映射表路径或内联对象>"},
-  "evidence_map": "<关键元素/页 → 材料图/表/章节/数据的定位>",
-  "export_checks": {"format": "<实际格式>", "resolution": "<实测分辨率>", "font": "<字体/嵌入实测>", "color": "<色彩空间实测>"},
-  "usage_gain_evidence": {"baseline": "1句", "quality_delta": "1句", "verification": "产物文件/字段"},
-  "uncertainties": ["<无法取得项及原因>"],
-  "human_review_items": ["<需人工确认项>"],
-  "change_log": [{"step": 0, "action": "<动作>", "reason": "<原因>"}]
+  "mode": "svg",
+  "case_id": "<回填>",
+  "title": "<图标题，来自材料>",
+  "elements": [
+    {"id":"e1","label":"<实体名，来自材料>","kind":"gene|process|stimulus|...","group":"<分组>","source_anchor":"materials[0].txt 第2段"}
+  ],
+  "relations": [
+    {"from":"e1","to":"e2","type":"activate|inhibit|...","label":"<关系词>","source_anchor":"materials[0].txt 第3段"}
+  ],
+  "legend": [{"label":"<组说明>","group":"<分组>"}]
 }
 ```
-`partial` 必须写 `uncertainties`；映射每条指回材料；不编造来源不存在的实体/数值/软件状态；增益无数据标 `not_observed`。
+`elements`/`relations` **不要写 x/y/w/h**，构建器按依赖深度自动分层布局。抑制/inhibit 会用 T 形端点，激活/activate 用箭头，自动区分。
 
-## 5. 质量自检（审阅者视角）
-- [ ] `result.json` 含 `output_contract` 全部字段，`case_id` 原样回填；每字段为本案例真实内容、无占位符、结构不留空数组
-- [ ] 账本逐条可回溯；本题焦点：装置组件与连接关系须按材料，管道/电路/信号流向不得颠倒；技术路线步骤顺序与条件须可回溯；组件标签与参数有来源；交付分层可编辑源文件 + 合规导出件。
-- [ ] 关键实体/数值/单位/引用与材料一致，无材料外科学实体或数据
-- [ ] 可编辑源文件分层/文字可选/备注分离；预览件可打开、参数合规
-- [ ] 主产物与 `result.json` 已落盘；`usage_gain_evidence` 已写；已运行一次 verify_result.py 并记 `change_log`
+## 3. result.json 最小补充集（若 case.json 带 output_contract 以其为准并取并集）
 
-## 6. 异常处理与边界
-材料缺失/无法判断 → 标 `partial`/`blocked` 写明缺什么，不臆测；来源矛盾 → 并列记录各自来源并进 `human_review_items`；图/表无法提取 → 标不确定，不把示意图当数据；字体/模板占位不足 → 给替换方案记 `change_log`，不覆盖模板规则；导出失败/不合规 → 记录原因与已试方案，无导出件时只交可编辑源并说明；预算将尽 → 先落盘诚实 partial 再迭代。
+```json
+{
+  "case_id": "<原样回填>",
+  "status": "success|partial|blocked",
+  "method": "ATR",
+  "artifacts": {"editable_source": "<主产物路径>", "export": ["<预览 .pdf/.png>"], "source_map": "<账本/映射表路径>"},
+  "evidence_map": {"<元素/页id>": {"claim": "<结论>", "source_anchor": "<材料定位>"}},
+  "export_checks": {"format": "<实际格式>", "resolution": "<实测>", "font": "<实测>", "color": "<实测>"},
+  "usage_gain_evidence": {"baseline": "不用本方法会怎样", "quality_delta": "实际多做了什么", "verification": "指向产物文件/字段"},
+  "uncertainties": [], "human_review_items": [],
+  "change_log": [{"step": 1, "action": "<动作>", "reason": "<原因>"}]
+}
+```
+`partial` 必须写 `uncertainties`；增益无真实差异写 `not_observed`，禁止编造量化收益或 benchmark 分数。
 
-## 7. 生态与复用
-`references/`：方法、字段字典、反例库与自检清单；`assets/`：可编辑骨架；`examples/`：最小调用示例（已标注为示意，非真实案例结果）；`scripts/verify_result.py` + `contract_fields.json`：交付前单次自检器。示例不冒充正式案例结果。
+## 4. 本题验收焦点
+装置组件/技术路线的时序与因果顺序正确；步骤实体来自材料；可编辑路线图+导出
+
+## 5. 异常处理
+材料缺失/无法判断 → 标 `partial`/`blocked` 写明缺什么，不臆测；来源矛盾 → 并列记录各自来源进 `human_review_items`；图表无法提取 → 标不确定；构建器报错 → 看 `build_report.json.warnings`，补 source_anchor 或改用可编辑源兜底；预算将尽 → 保持已落盘的部分结果。
+
+## 6. 生态与资源
+`references/`：方法/字段字典/反例/自检清单；`assets/`：可编辑骨架与模板；`examples/`：最小调用示例（已标注示意，非真实案例答案）；`scripts/build_artifact.py`：零坐标构建器（svg/chart/pptx 三模式，依赖缺失自动降级）；`scripts/verify_result.py`：交付前自检。
