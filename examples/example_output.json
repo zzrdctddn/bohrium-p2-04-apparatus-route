@@ -1,44 +1,52 @@
 {
   "case_id": "DEMO-NOT-A-REAL-CASE",
-  "status": "partial",
-  "note": "示意输出，非真实案例结果；所有实体/数值/路径均为占位示意，不代表任何真实材料。",
+  "status": "success",
+  "note": "填写粒度示范（非真实案例）：展示每个字段应填到什么程度。真实执行须用 case.json 材料替换所有示例值；本文件不作为答案提交。",
   "method": "ATR",
   "artifacts": {
-    "editable_source": "<示意：可编辑源文件路径>",
+    "editable_source": "/app/output/apparatus.svg",
     "export": [
-      "<示意：导出件路径>"
+      "/app/output/apparatus.pdf",
+      "/app/output/apparatus.png"
     ],
-    "source_map": "<示意：元素/页→来源映射>"
+    "source_map": "apparatus_ledger.json：组件/连接/步骤各一条 source_anchor；route_steps.md 为顺序"
   },
   "evidence_map": {
-    "示意条目": {
-      "claim": "<示意主张>",
-      "source": "<示意来源定位>"
+    "cmp-R1": {
+      "claim": "反应器 R1（示例，150℃）",
+      "param": "150℃",
+      "source_anchor": "materials[0].pdf 第3页装置表 R1 行"
+    },
+    "conn-R1-C1": {
+      "claim": "R1 出料进冷凝器 C1（示例）",
+      "medium": "gas",
+      "source_anchor": "materials[0].pdf 第3页流程图 R1→C1"
+    },
+    "step-2": {
+      "claim": "恒温 2h（示例）",
+      "condition": "150℃",
+      "source_anchor": "materials[1].md 方法节"
     }
   },
   "export_checks": {
-    "format": "<示意>",
-    "resolution": "<示意>",
-    "font": "<示意>",
-    "color": "<示意>",
-    "linewidth": "<示意>"
+    "format": "PDF/PNG（实际导出格式）",
+    "resolution": "PNG 300 dpi（文档实测非臆测）",
+    "font": "字体名+是否嵌入（探测结果）",
+    "color": "RGB/CMYK（实测）",
+    "linewidth": "最小线宽 pt（实测）"
   },
   "usage_gain_evidence": {
-    "baseline": "<示意：不用本方法会怎么做>",
-    "quality_delta": "<示意：实际多做了什么>",
-    "verification": "<示意：依据产物>"
+    "baseline": "基础 Agent 照描述手画，易画反流向、漏反应条件",
+    "quality_delta": "以连接矩阵和步骤序列生成图，逐条锚定来源",
+    "verification": "apparatus_ledger.json 每条可回链；route_steps.md 顺序可核对"
   },
-  "uncertainties": [
-    "<示意：无法取得项及原因>"
-  ],
-  "human_review_items": [
-    "<示意：需人工确认项>"
-  ],
+  "uncertainties": [],
+  "human_review_items": [],
   "change_log": [
     {
-      "step": 0,
-      "action": "<示意动作>",
-      "reason": "<示意原因>"
+      "step": 1,
+      "action": "抽取组件/连接/步骤并锚定来源",
+      "reason": "保证流向与顺序"
     }
   ]
 }
