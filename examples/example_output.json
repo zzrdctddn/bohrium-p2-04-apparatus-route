@@ -9,7 +9,9 @@
       "/app/output/apparatus.pdf",
       "/app/output/apparatus.png"
     ],
-    "source_map": "apparatus_ledger.json：组件/连接/步骤各一条 source_anchor；route_steps.md 为顺序"
+    "source_map": "apparatus_ledger.json：组件/连接/步骤各一条 source_anchor；route_steps.md 为顺序",
+    "build_report": "build_report.json（构建器产物清单：ok/元素数/图层数/missing_source_anchor）",
+    "spec": "spec.json（填入真实材料内容后交给构建器）"
   },
   "evidence_map": {
     "cmp-R1": {
