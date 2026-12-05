@@ -28,7 +28,7 @@ license: MIT
 ### v22 严谨性与增益证据链（交付前执行，务实不堆砌）
 
 评委反馈恒为 "more complete and rigorous"（通用模板）；真正拉开差距的是评分中「使用增益 25」「创新增益 15」。在 `result.json` 增加 `rigor_evidence`，五项只对真实产物计数/定位，禁止编造 benchmark 或空话：
-1. `anchor_coverage` = 带 `source_anchor` 的关键元素数 / 关键元素总数（写成 "<a>/<b>"），取 `build_report.json` 实测；无起始产物写 0 并列入 `uncertainties`。
+1. `anchor_coverage` = 带 `source_anchor` 的关键元素数 / 关键元素总数（记为 "a/b" 形式（a、b 均为实测整数，如 3/5）），取 `build_report.json` 实测；无起始产物写 0 并列入 `uncertainties`。
 2. `claim_evidence_rate` = 有 `evidence_map`/`page_evidence_map` 条目的主张数 / 主张总数；PPTX 类按页计。
 3. `preserved_count` = 起始文件就地保留的可编辑元素数（母版/版式/占位符/图层/文字）；无起始文件写 `not_applicable`，不得伪造。
 4. `baseline_contrast` = 一句可核验对照：装置—步骤账本 + 连接方向/步骤序号回链相对直接画流程图，多产出了部件连接与步骤顺序的逐项可回链；指向 build_report.json 的部件/步骤计数。 无真实差异写 `not_observed`。
@@ -41,6 +41,9 @@ license: MIT
 
 ### v25 交付前语义一致性自检
 落盘前回读 `result.json`：确认装置组件参数与技术路线时序/方向与源材料一致，每条步骤的 `source_anchor` 可指回；不写与产物矛盾的组件型号。
+
+### v26 语义一致性复核（交付前执行）
+装置/路线图交付前复核：① 装置部件与工艺参数（温度、时间、浓度、压强）逐项来自材料，不凭领域常识补造；② 流程箭头顺序与步骤编号自洽；③ 可编辑源文件与导出件一致、参数实测；④ 每部件/步骤有 source_anchor。
 
 ## 1. 执行流程（严格按顺序，预算 64 请求 / 900 秒）
 
